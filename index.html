@@ -148,7 +148,22 @@ function toast(m, tipo) {
 function error(e) { toast(e.message || String(e), 'mal'); }
 
 /* ---------- Datos ---------- */
+/* sf1: fecha y hora del stock del sistema de cada lista (stock-fecha.json, solo informativo) */
+var STOCK_FECHA = {};
+function cargarStockFecha() {
+  return fetch('stock-fecha.json?v=' + Date.now(), {cache: 'no-store'}).then(function (r) { return r.ok ? r.json() : {}; })
+    .then(function (j) { STOCK_FECHA = j || {}; }, function () {});
+}
+function stockFechaHtml() {
+  var d = S.d, f = d && (STOCK_FECHA[d.semana] || {})[d.tienda];
+  if (!f) return '';
+  var p = String(f).split(' ');
+  return '<div class="aviso ok small">📦 <b>Para tu información:</b> este inventario se compara con el stock del sistema del <b>' +
+    esc(fechaCorta(p[0])) + ' a las ' + esc(p[1] || '') + '</b>. Lo que se haya vendido o recibido después de esa hora explícalo en las diferencias.</div>';
+}
+
 function iniciar() {
+  cargarStockFecha().then(function () { if (S.d && S.d.items.length && S.quien) pintar(); });
   call('apiMueInit', TOKEN).then(function (d) {
     S.d = d; S.quien = leerLS('mue.quien.' + TOKEN);
     if (S.quien && d.personas.indexOf(S.quien) < 0) S.quien = '';
@@ -289,6 +304,7 @@ function pintarConteo() {
   var h = '';
   if (r2) h += '<div class="aviso warn"><b>Segundo conteo.</b> ' + d.items.length + ' producto' + (d.items.length === 1 ? '' : 's') +
     ' no cuadró en el primer conteo. Que los cuente otra persona.</div>';
+  h += stockFechaHtml();
   h += '<div class="card"><div class="fila"><b>' + hechos + ' de ' + d.items.length + ' productos contados</b><span id="sync"></span></div>' +
     '<div class="prog"><i style="width:' + Math.round(hechos * 100 / d.items.length) + '%"></i></div>' +
     '<p class="small muted" style="margin:8px 0 0">' + misHtml() + 'Cuenta todas las unidades de cada producto que haya en la tienda.</p></div>';
@@ -517,6 +533,7 @@ function pintarExplicar() {
     $('app').innerHTML = h + '<div class="aviso warn">El conteo ya se cerró. ' + esc(d.gerente) + ' tiene que revisar las diferencias y enviarlas.</div>';
     return;
   }
+  h += stockFechaHtml();
   h += difs.length ? '<div class="titulo">Explica cada diferencia (' + difs.length + ')</div>' : '<div class="aviso ok">Todo cuadró. Solo falta enviar.</div>';
   h += difs.map(function (i) {
     return '<div class="card dif" data-c="' + esc(i.cod) + '"><b>' + esc(i.desc) + '</b><div class="small muted">' + esc(i.cod) + '</div>' +
