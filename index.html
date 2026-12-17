@@ -298,6 +298,19 @@ function itemsVisibles() {
   });
 }
 
+/* ds1: % escaneado vs digitado de la tienda en este conteo */
+function escaneoHtml() {
+  var m = {};
+  S.d.conteos.forEach(function (c) { if (c.p !== S.quien) m[c.p + '|' + c.cod] = c.m; });
+  Object.keys(S.local).forEach(function (cod) { m[S.quien + '|' + cod] = S.met[cod]; });
+  var k = Object.keys(m), tot = k.length; if (!tot) return '';
+  var esc_ = k.filter(function (x) { return !/Digitado/.test(m[x] || ''); }).length;
+  var pe = Math.round(esc_ * 100 / tot), pd = 100 - pe, bien = pe >= 80;
+  return '<div class="aviso ' + (bien ? 'ok' : 'warn') + '"><b>📷 Escaneado ' + pe + ' % · ⌨️ Digitado ' + pd + ' %</b>' +
+    (bien ? '<br><span class="small">Bien. Sigan escaneando cada producto con la cámara.</span>'
+          : '<br><span class="small">Para que la muestra sea real y confiable, se recomienda que el inventario sea escaneado. Digitar el código o tocarlo en la lista queda registrado como digitado.</span>') + '</div>';
+}
+
 function pintarConteo() {
   var d = S.d, r2 = d.ronda === 2;
   var hechos = d.items.filter(function (i) { return contadoPorAlguien(i.cod); }).length;
@@ -308,6 +321,7 @@ function pintarConteo() {
   h += '<div class="card"><div class="fila"><b>' + hechos + ' de ' + d.items.length + ' productos contados</b><span id="sync"></span></div>' +
     '<div class="prog"><i style="width:' + Math.round(hechos * 100 / d.items.length) + '%"></i></div>' +
     '<p class="small muted" style="margin:8px 0 0">' + misHtml() + 'Cuenta todas las unidades de cada producto que haya en la tienda.</p></div>';
+  h += escaneoHtml();
   if (esGerente()) h += '<div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn sec" id="bRepartir" style="flex:1;font-size:14px">👥 Repartir la lista</button>' +
     '<button class="btn sec" id="bCompartir" style="flex:1;font-size:14px">🔗 Enlace para el equipo</button></div>';
   /* pt3: recordatorio de lo pendiente de la semana pasada */
