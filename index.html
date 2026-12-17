@@ -484,6 +484,7 @@ function abrirCantidad(it, metodo, raw, desdeEscaner) {
   $('modal').innerHTML = '<div class="modal"><div class="card">' +
     '<div class="small" style="font-weight:700;color:var(--brand)">' + (METODO[metodo] || '') + ' ' + esc(metodo === 'Digitado' ? 'Código digitado' : 'Leído con la cámara') + ' · ' + esc(raw) + '</div>' +
     '<b style="font-size:17px;display:block">' + esc(it.desc) + '</b><span class="small muted">' + esc(it.cod) + '</span>' +
+    (metodo === 'Digitado' ? '<div class="aviso warn small" style="margin:8px 0 0"><b>⌨️ Sin escanear.</b> Este conteo queda registrado como <b>digitado</b> y Supervisión lo ve en el informe de la tienda. Si el producto tiene código de barras, escanéalo con la cámara.</div>' : '') +
     (asignado(it.cod) && asignado(it.cod) !== S.quien ? '<div class="aviso warn small" style="margin:8px 0 0">Este producto le toca a <b>' + esc(asignado(it.cod)) + '</b>. Si lo cuentas tú también, se suman los dos conteos.</div>' : '') +
     '<div class="paso"><button id="qMenos">−</button><input id="qN" type="number" inputmode="numeric" min="0" value="' + (q != null ? q : '') + '" placeholder="0"><button id="qMas">+</button></div>' +
     '<p class="small muted" style="text-align:center;margin:0 0 12px">' + (q != null ? 'Ya tenías ' + q + '. Escribe el total de unidades.' : 'Escribe cuántas unidades hay en total. Si no hay ninguna, deja 0 y presiona Guardar.') + '</p>' +
