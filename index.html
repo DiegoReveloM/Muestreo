@@ -263,7 +263,7 @@ function esGerente() { return S.quien && S.quien === S.d.gerente; }
 /* ---------- Pantallas ---------- */
 function pintar() {
   var d = S.d;
-  $('sub').textContent = d.tienda + ' · ' + d.semana.replace('-S', ' · semana ') + (d.fase !== 'Enviado' && d.items.length ? ' · enviar hasta el ' + fechaCorta(d.vence) : '');
+  $('sub').textContent = d.tienda + ' · ' + d.semana.replace('-S', ' · semana ') + (d.fase !== 'Enviado' && d.fase !== 'Cerrado' && d.items.length ? ' · enviar hasta el ' + fechaCorta(d.vence) : '');
   $('quienBtn').style.display = S.quien ? '' : 'none';
   $('quienBtn').textContent = S.quien ? '👤 ' + S.quien : '';
   $('barra').style.display = 'none';
@@ -275,6 +275,7 @@ function pintar() {
   if (!S.quien) return pintarQuien();
   if (d.fase === 'Por enviar') return pintarExplicar();
   if (d.fase === 'Enviado') return pintarEnviado();
+  if (d.fase === 'Cerrado') return pintarCerrado();
   pintarConteo();
 }
 
@@ -478,7 +479,7 @@ function modalEnlace(txt, url) {
 setInterval(function () {
   if (!S.d || !S.quien || $('modal').innerHTML || $('scan').className === 'on') return;
   var a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
-  if (S.d.fase === 'Enviado') return;
+  if (S.d.fase === 'Enviado' || S.d.fase === 'Cerrado') return;
   enviarPendientes().then(function () { return call('apiMueInit', TOKEN); }).then(function (d) {
     if ($('modal').innerHTML || $('scan').className === 'on') return;
     S.d = d; cargarLocal(); pintar();
@@ -596,6 +597,16 @@ function resumenHtml(r) {
       ? '<div><b style="color:var(--bad)">' + r.uFaltan + '</b><span>unidades faltantes</span></div><div><b>' + r.uSobran + '</b><span>unidades sobrantes</span></div>'
       : '<div><b style="color:var(--bad)">' + dinero(r.faltante) + '</b><span>faltante a PVP (' + r.uFaltan + ' u.)</span></div>' +
         '<div><b>' + dinero(r.sobrante) + '</b><span>sobrante a PVP (' + r.uSobran + ' u.)</span></div>') + '</div></div>';
+}
+
+/* Inventario cerrado sin conteo (decisión de Diego): visible, sin contar */
+function pintarCerrado() {
+  var d = S.d;
+  $('barra').style.display = 'none';
+  $('app').innerHTML = '<div class="aviso warn"><b>🔒 Inventario cerrado sin conteo.</b> Esta semana no se contó y Diego la cerró. Queda aquí solo para consulta; ya no se puede contar ni enviar.</div>' +
+    '<div class="titulo">Productos de la lista (' + d.items.length + ')</div>' + d.items.map(function (i) {
+      return '<div class="card"><b>' + esc(i.desc) + '</b><div class="small muted">' + esc(i.cod) + '</div></div>';
+    }).join('');
 }
 
 function pintarEnviado() {
