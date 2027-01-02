@@ -25,6 +25,7 @@ main{max-width:640px;margin:0 auto;padding:12px 12px 130px}
 .btn{border:0;border-radius:12px;padding:13px 16px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff;font-size:16px}
 .btn.sec{background:var(--brand-soft);color:var(--brand)}
 .btn.ok{background:var(--ok)}
+.btn.malo{background:var(--bad)}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.grande{width:100%;padding:18px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px}
 select,input[type=search],input[type=text],textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff}
@@ -115,7 +116,7 @@ var TOKEN = new URLSearchParams(location.search).get('m') || '';
 var BD_URL = 'https:\/\/cdn.jsdelivr.net\/npm\/barcode-detector@3.2.2\/dist\/iife\/ponyfill.min.js';
 var FORMATOS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'];
 var METODO = {'Cámara': '📷', 'Foto': '📸', 'Digitado': '⌨️'};
-var S = {d: null, quien: '', busca: '', local: {}, met: {}, pend: {}, lect: [], ult: [], sync: 'ok', modo: 'cantidad'};
+var S = {d: null, quien: '', busca: '', local: {}, met: {}, pend: {}, lect: [], ult: [], sync: 'ok', modo: 'cantidad', ost: null};
 
 var API = 'https:\/\/script.google.com\/macros\/s\/AKfycbxvxIW9iw7D6IyKTMx5Xyj9BW4d_u7G4BMVwRzaI9ug1MIB1tdfVCAWhu2iIWjbz0lgMA\/exec';
 /* Llama al servidor por fetch (text/plain evita la consulta previa de CORS) */
@@ -167,7 +168,7 @@ function iniciar() {
   call('apiMueInit', TOKEN).then(function (d) {
     S.d = d; S.quien = leerLS('mue.quien.' + TOKEN);
     if (S.quien && d.personas.indexOf(S.quien) < 0) S.quien = '';
-    cargarLocal(); pintar();
+    cargarLocal(); pintar(); cargarOST();
     if (d.items.length) setTimeout(function () { detector().catch(function () {}); }, 1500);
   }).catch(function (e) { $('app').innerHTML = '<div class="aviso bad">' + esc(e.message) + '</div>'; });
 }
@@ -273,10 +274,46 @@ function pintar() {
     return;
   }
   if (!S.quien) return pintarQuien();
-  if (d.fase === 'Por enviar') return pintarExplicar();
-  if (d.fase === 'Enviado') return pintarEnviado();
-  if (d.fase === 'Cerrado') return pintarCerrado();
-  pintarConteo();
+  if (d.fase === 'Por enviar') pintarExplicar();
+  else if (d.fase === 'Enviado') pintarEnviado();
+  else if (d.fase === 'Cerrado') pintarCerrado();
+  else pintarConteo();
+  pintarOST();
+}
+
+/* ---------- ost1: órdenes de servicio técnico (aparte de los 50, no cuentan en la exactitud) ---------- */
+function cargarOST() {
+  /* Si el servidor todavía no tiene la función, la sección simplemente no aparece */
+  return call('apiMueOST', TOKEN).then(function (r) { S.ost = (r && r.ordenes) || []; }, function () { S.ost = []; })
+    .then(function () { if (S.d && S.d.items.length && S.quien) pintarOST(); });
+}
+function pintarOST() {
+  var viejo = $('ost'); if (viejo) viejo.parentNode.removeChild(viejo);
+  if (!S.ost || !S.ost.length || !S.quien || !S.d || !S.d.items.length) return;
+  var os = S.ost, hechas = os.filter(function (o) { return o.tiene; }).length, no = os.filter(function (o) { return o.tiene === 'No'; }).length;
+  var h = '<div class="titulo">🔧 Órdenes de servicio técnico (' + os.length + ')</div>' +
+    '<div class="card"><div class="fila"><b>' + hechas + ' de ' + os.length + ' revisadas</b>' + (no ? '<span class="small" style="color:var(--bad)">' + no + ' no está' + (no === 1 ? '' : 'n') + '</span>' : '') + '</div>' +
+    '<div class="prog"><i style="width:' + Math.round(hechas * 100 / os.length) + '%"></i></div>' +
+    '<p class="small muted" style="margin:8px 0 0">Según el sistema, estas órdenes deberían estar en la tienda. Búscalas y marca si las tienes. ' +
+    'Van aparte: no son parte de los 50 ni de la exactitud del inventario.</p></div>';
+  h += os.map(function (o) {
+    var b = function (v, t, cls) { return '<button class="btn ' + (o.tiene === v ? cls : 'sec') + '" data-o="' + esc(o.o) + '" data-v="' + v + '" style="flex:1;padding:9px 6px;font-size:14px">' + t + '</button>'; };
+    return '<div class="card" style="padding:11px 12px;margin-bottom:6px"><div class="fila"><b>Orden ' + esc(o.o) + ' · ' + esc(o.p) + '</b></div>' +
+      '<div class="small muted" style="margin:2px 0 8px">' + esc(o.e) + (o.desde ? ' desde el ' + esc(fechaCorta(o.desde)) : '') + (o.tipo ? ' · ' + esc(o.tipo) : '') +
+      (o.tiene ? ' · marcó ' + esc(o.por) : '') + '</div>' +
+      '<div style="display:flex;gap:8px">' + b('Sí', '✓ La tengo', 'ok') + b('No', '✕ No está', 'malo') + '</div></div>';
+  }).join('');
+  var div = document.createElement('div'); div.id = 'ost'; div.innerHTML = h; $('app').appendChild(div);
+  Array.prototype.forEach.call(div.querySelectorAll('button[data-o]'), function (el) {
+    el.onclick = function () {
+      var o = S.ost.filter(function (x) { return x.o === el.getAttribute('data-o'); })[0]; if (!o) return;
+      var v = el.getAttribute('data-v'); if (o.tiene === v) v = '';
+      var antes = {tiene: o.tiene, por: o.por};
+      o.tiene = v; o.por = v ? S.quien : ''; pintarOST();
+      call('apiMueOSTMarcar', TOKEN, S.quien, o.o, v).then(function () { toast(v ? 'Guardado' : 'Marca quitada', 'ok'); })
+        .catch(function (e) { o.tiene = antes.tiene; o.por = antes.por; pintarOST(); error(e); });
+    };
+  });
 }
 
 function pintarQuien() {
