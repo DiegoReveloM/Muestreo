@@ -163,6 +163,16 @@ function stockFechaHtml() {
     esc(fechaCorta(p[0])) + ' a las ' + esc(p[1] || '') + '</b>. Lo que se haya vendido o recibido después de esa hora explícalo en las diferencias.</div>';
 }
 
+/* sf2: si el teléfono deja la página abierta días, al volver a mostrarla se relee la hora del stock */
+function refrescarStockFecha() {
+  if (!S.d) return;
+  var antes = JSON.stringify(STOCK_FECHA);
+  cargarStockFecha().then(function () { if (JSON.stringify(STOCK_FECHA) !== antes && S.d.items.length && S.quien && !$('modal').innerHTML) pintar(); });
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refrescarStockFecha(); });
+window.addEventListener('pageshow', function (e) { if (e.persisted) refrescarStockFecha(); });
+setInterval(refrescarStockFecha, 10 * 60 * 1000);
+
 function iniciar() {
   cargarStockFecha().then(function () { if (S.d && S.d.items.length && S.quien) pintar(); });
   call('apiMueInit', TOKEN).then(function (d) {
